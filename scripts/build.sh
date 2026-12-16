@@ -35,7 +35,7 @@ inline_refs() {
 {
   cat <<'MDC'
 ---
-description: Rewrite a rough or vague request into a concise execution-ready prompt for a coding agent. Use on "sharpen this", "optimize this prompt", "make this prompt better".
+description: Rewrite a rough or vague request into a concise execution-ready prompt for an AI agent, for code or any other kind of work. Use on "sharpen this", "optimize this prompt", "make this prompt better".
 alwaysApply: false
 ---
 MDC

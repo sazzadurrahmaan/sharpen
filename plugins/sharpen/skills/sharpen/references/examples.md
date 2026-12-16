@@ -1,8 +1,14 @@
 # Before / after
 
-Nine pairs. The pattern to internalize: **the "after" is not longer, it is
-load-bearing.** Every added sentence tells the agent something it could not have
-guessed; every removed sentence was noise, a wrong guess, or a restatement.
+Twelve pairs: 1 to 9 come from software work, 10 to 12 are a document, a piece
+of writing, and a data analysis. The pattern to internalize: **the "after" is not
+longer, it is load-bearing.** Every added sentence tells the agent something it
+could not have guessed; every removed sentence was noise, a wrong guess, or a
+restatement.
+
+To keep the pairs short, pair 1 is the only code pair that shows the closing
+`## Standards` and `## Skills` sections. Pairs 10 to 12 show how those sections
+change, or disappear, outside code.
 
 ---
 
@@ -44,9 +50,10 @@ authenticated routes and logout still work.
 ```
 
 Why: "I think it's X" became a hypothesis, not a premise. "Don't break anything"
-became a concrete regression check. "Properly" was noise. The Standards block is
-fixed and always present; the Skills list makes "run" self-contained: the
-executor loads them in order without being asked.
+became a concrete regression check. "Properly" was noise. The task changes an
+existing codebase, so the code bar closes the prompt whole and unedited; the
+Skills list makes "run" self-contained: the executor loads them in order without
+being asked.
 
 ---
 
@@ -283,3 +290,140 @@ what would change the answer. Skip dimensions that do not affect this decision.
 
 Why: "compare everything" is a research trap. The sharpened version forces the
 comparison to be about *this* project and demands a decision, not a matrix.
+
+---
+
+## 10. Messy document request
+
+**Before**
+
+> ok so i need a pdf for the customer meeting tomorrow, its about our solar panel
+> packages, the details are in packages.md and there is a price sheet too
+> (pricing.xlsx). make it look professional and clean, not too long, they are not
+> technical people. also add our logo its in assets/logo.png. and make sure the
+> prices are right this time, last time it was wrong
+
+**After**
+
+```
+## Task
+Create a PDF that presents our solar panel packages to a customer at tomorrow's
+meeting. The readers are not technical.
+
+## Investigate
+Read packages.md and pricing.xlsx in full before writing anything. pricing.xlsx
+is the source of truth for every price; packages.md is the source for package
+details.
+
+## Requirements
+- Cover the packages using only what the two files contain.
+- Plain language for a non-technical reader: explain or drop technical terms.
+- Place the logo from assets/logo.png on the document.
+- Keep it short. The length is not specified — choose what the content needs
+  and state the page count in your report.
+
+## Constraints
+- Every price must match pricing.xlsx exactly. A previous version had wrong
+  prices: copy the figures, do not retype or round them.
+- If the two files disagree, or the files lack something the document needs,
+  stop and report it instead of filling the gap.
+
+## Verify
+Open the finished PDF and look at every page against the Standards. Then compare
+each price in the PDF with pricing.xlsx, one by one, and list the comparison in
+your report.
+
+## Standards
+- Every fact and figure comes from the supplied files; nothing invented.
+- One consistent look throughout: fonts, heading sizes, spacing, colors.
+- Clean pages: nothing cut off or overlapping, no table split across pages.
+
+## Skills
+- pdf — builds and renders the PDF
+```
+
+Why: the class is Document, so the code bar is gone — an agent making a PDF
+cannot break a rule about comments or codebase conventions, and such a line
+would only teach it to skim. "Professional and clean" became three checkable
+lines. "Make sure the prices are right this time" is the line the user cares
+about most, so it became a constraint and a price-by-price check. The Skills
+list holds one entry because one skill on offer fits; with none, the section
+is left out.
+
+---
+
+## 11. Short piece of writing
+
+**Before**
+
+> need to tell my manager the report is gonna be late, was supposed to be friday
+> but the data from finance came late so now tuesday probably. dont want it to
+> sound like im making excuses. keep it short he hates long emails
+
+**After**
+
+```
+Draft a short email to my manager: the report will arrive on Tuesday instead of
+Friday, because the data from finance came in late.
+
+Put the new date in the first line. State the cause once, as a plain fact, with
+no apology and no blame. Tuesday is my estimate, not a promise: word it as the
+expected date.
+
+A few sentences at most. Add nothing I did not say: no extra reasons, no offers,
+no new commitments.
+
+Give me the draft only. Do not send it.
+```
+
+Why: no headings, no Standards, no Skills — a five-sentence email needs none of
+them. The editor's eye added three things the user did not spell out: lead with
+the date, state the cause once so it does not read as an excuse, and keep
+"probably" from turning into a promise.
+
+---
+
+## 12. Data question with a guessed cause
+
+**Before**
+
+> can you look at the sales csv and tell me why revenue dropped in march?? i
+> think its because of the discount campaign. make some charts too
+
+**After**
+
+```
+## Task
+Find out why revenue dropped in March, using the attached sales CSV, and show
+the answer in charts.
+
+## Investigate
+Before any analysis, inspect the file: columns, units, date range, missing or
+duplicated rows. Confirm the drop exists and measure it against the months
+before.
+
+## Requirements
+- Break the March change down by the dimensions the data actually has, and find
+  which ones account for the drop.
+- The discount campaign is suspected but unconfirmed. Test it against the data
+  like any other cause, and say plainly if the data does not support it.
+- Charts only for the findings that explain the drop.
+
+## Constraints
+Work on a copy; leave the CSV unmodified. If the file cannot answer the question
+(no discount or campaign field, for instance), say what is missing instead of
+guessing.
+
+## Verify
+Totals in the analysis reconcile with the raw file. State every filter and
+exclusion with its row count.
+
+## Standards
+- Every number is computed from the data, not estimated.
+- Charts have labeled axes, units, and an honest scale.
+- Correlation is not reported as cause.
+```
+
+Why: the same move as pair 1, outside code — "I think it's the discount
+campaign" became a hypothesis to test, not the answer to illustrate. The
+Standards are an analyst's bar, not an engineer's.
