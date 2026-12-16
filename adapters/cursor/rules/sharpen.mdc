@@ -1,16 +1,22 @@
 ---
-description: Rewrite a rough or vague request into a concise execution-ready prompt for a coding agent. Use on "sharpen this", "optimize this prompt", "make this prompt better".
+description: Rewrite a rough or vague request into a concise execution-ready prompt for an AI agent, for code or any other kind of work. Use on "sharpen this", "optimize this prompt", "make this prompt better".
 alwaysApply: false
 ---
 
 
 # Sharpen
 
-Turn a rough request into a prompt an agent can execute correctly on the first try.
+Turn a rough request into a prompt an agent can execute correctly on the first
+try — whatever the work is: a code change, a PDF, an email, an analysis, a design.
 
 **Golden rule:** do not tell the agent what you assume the solution is. Tell it what
 outcome is required, what evidence to inspect, what must not break, and let the
-existing codebase determine the implementation.
+evidence — the codebase, the source material, the data — determine the how.
+
+**Every line is load-bearing.** A line belongs in the sharpened prompt only if,
+without it, the agent could get *this* task wrong. A line that is true of every
+task steers none of them, and it teaches the agent to skim the lines that matter.
+Think hard, write little.
 
 Priority when these conflict: **correctness > intent preservation > execution
 quality > token efficiency**. Never trade correctness for brevity.
@@ -19,10 +25,29 @@ quality > token efficiency**. Never trade correctness for brevity.
 
 ### 1. Classify
 
-Pick one: bug fix / debugging / feature / refactor / code review / review-feedback
-resolution / research / UI / performance / security / testing / docs / infra / mixed.
+Name the work by what exists when it is done:
 
-The class decides which instructions are worth including. Skip the rest.
+| Class | The result is |
+| --- | --- |
+| Code | a change to, or a review of, a codebase that lives on: bug fix / debugging / feature / refactor / code review / review-feedback resolution / UI / performance / security / testing / infra |
+| Document or file | a PDF, Word file, slide deck, spreadsheet, report, form |
+| Writing | an email, message, post, article, documentation, script, translation |
+| Data | an analysis, a cleaned dataset, a chart, a dashboard |
+| Research | an answer, a comparison, a recommendation |
+| Design or media | a visual, an image, a video, audio |
+| Action | something done in a tool: sent, scheduled, booked, configured, migrated |
+| Plan | a plan, a breakdown, an estimate, a decision |
+| Mixed | more than one of these |
+
+The deliverable sets the class — not the tools used to make it, and not the place
+the request was typed. "Add PDF export to the invoices page" is Code: the code
+lives on. "Make a PDF of this report" is a Document, even when the agent writes a
+throwaway script to render it, and even when the request is typed inside a
+repository.
+
+The class decides which instructions, which quality bar, and which skills are
+worth including. Skip the rest. A request that fits no row is sharpened the same
+way: step 3 does the work, not the table.
 Class-specific guidance is in the "Per-class checklists" section below — read only the part
 for the class you picked, and only when the task is non-trivial.
 
@@ -32,25 +57,79 @@ From the user's text, pull out:
 
 | Slot | Question |
 | --- | --- |
-| Objective | What outcome do they actually want? |
+| Objective | What outcome do they actually want, and what is it for? |
 | Current state | What exists now? |
 | Problem | What is wrong, missing, or unclear? |
-| Evidence | Errors, logs, paths, screenshots, repro steps they gave |
+| Evidence | Errors, logs, paths, screenshots, repro steps, source files, data they gave |
+| Deliverable | What form must the result take: file type, length, place, language? |
+| Audience | Who reads or uses the result? |
 | Constraints | What must not change or break |
 | References | Files, branches, PRs, issues, URLs, designs |
 
+A slot the user left empty stays empty here. Step 3 decides what to do about it.
+
 Drop greetings, filler, repetition, frustration, self-explanation, and generic
-engineering advice. Keep every concrete token: file paths, symbol names, routes,
-error strings, branch names, PR numbers, version numbers, URLs.
+advice. Keep every concrete token: file paths, symbol names, routes, error
+strings, branch names, PR numbers, version numbers, URLs, names, figures, dates,
+and wording the user quoted.
 
-### 3. Never invent
+**Attachments survive sharpening — always.** Anything the user attached or pointed
+at alongside the raw prompt is part of the prompt: images/screenshots, file paths,
+links, PR/issue numbers, log excerpts. The sharpened prompt must carry every one of
+them forward explicitly:
 
-Do not add requirements, features, APIs, files, dependencies, acceptance criteria,
-architecture, or expected behavior the user did not imply. Unknown stays unknown —
-unless the agent can discover it from the repo, in which case say so.
+- Images/screenshots: reference each one positionally in the prompt text — "the
+  attached screenshot" / "attached image #2 (the error state)" — and say what it
+  shows if the user said so. Never silently omit an attached image; the executing
+  agent will receive it alongside the sharpened text.
+- File paths, URLs, links: copy verbatim into the `References` / `Context` section,
+  character for character. Never paraphrase a path or shorten a URL.
+- If the raw prompt's meaning depends on an attachment ("fix this: <screenshot>"),
+  the sharpened prompt must state that dependency: "See the attached screenshot for
+  the broken state."
 
-Users are often wrong about root cause, file location, and framework behavior.
-Convert their guesses into hypotheses, not facts:
+### 3. Think like the specialist
+
+This step is where the prompt gets its power. Picture the person who does this
+class of work for a living — the senior engineer, the document designer, the
+editor, the analyst, the video editor — receiving this exact request. Work out,
+privately:
+
+1. **What would they look at or ask before starting?** Inputs, the source of
+   truth, the reader, the purpose, the limits of the medium.
+2. **Where does an agent usually get this wrong?** The two or three likely
+   failures, including the tempting shortcut.
+3. **What did the user leave open that changes the result?** Format, length,
+   tone, scope, a choice between two readings.
+4. **How would they check the result before handing it over?**
+
+Each answer goes to exactly one place:
+
+| The answer is | It becomes |
+| --- | --- |
+| in the user's text or attachments | a requirement, in the user's terms |
+| something the agent can find (repo, attached files, data, the web) | an `Investigate` line: tell it to look |
+| a likely failure | one line that prevents it, naming the wrong move |
+| an open choice with a safe conventional answer | a choice handed to the agent in the open: "the page size is not specified — choose what fits and state your choice" |
+| an open choice where a wrong guess wastes the whole run | the single question to the user (step 7) |
+| a check | a `Verify` line |
+
+Scale the thinking to the request. A precise one-line task passes through almost
+unchanged. This step usually adds two to four lines; when it adds ten, you are
+writing a specification.
+
+### 4. Never invent
+
+Step 3 adds what to look at, what to avoid, and how to check. It never adds scope.
+
+Do not add requirements, features, content, facts, sections, style decisions, APIs,
+files, dependencies, acceptance criteria, architecture, or expected behavior the
+user did not imply. Unknown stays unknown — unless the agent can discover it from
+the repo, the attached material, or a source it can check, in which case say so.
+
+Users are often wrong about causes: the root cause of a bug, the reason a number
+moved, where a file lives, how a framework behaves. Convert their guesses into
+hypotheses, not facts:
 
 > "The API is broken because the controller doesn't validate the request"
 
@@ -59,38 +138,39 @@ becomes
 > Investigate the reported API failure across request validation and the surrounding
 > request flow. Confirm the actual root cause before changing anything.
 
-### 4. Write the prompt
+### 5. Write the prompt
 
-Include only the sections the task needs. Simple tasks get no other headings;
-`## Standards` and `## Skills` are always present, even then.
+Include only the sections the task needs. A simple task gets no other headings.
+`## Standards` and `## Skills` still close the prompt whenever the rules below give
+them at least one line.
 
 ```
 ## Task
-<one or two sentences: outcome required>
+<one or two sentences: the outcome required, and what it is for>
 
 ## Context
-<only what the agent cannot discover from the repo>
+<only what the agent cannot find out on its own: reader, purpose, background>
 
 ## Investigate
-<what to read/trace before changing anything>
+<what to read, open, or trace before starting: code, source files, data>
 
 ## Requirements
-<concrete, checkable>
+<concrete, checkable: behavior, content, format, length>
 
 ## Constraints
-<what must not change or break>
+<what must not change, break, or be made up>
 
 ## Verify
-<how correctness is demonstrated>
+<how the result is shown to be right before it is handed over>
 
 ## Standards
-<the fixed engineering bar — always present, see below>
+<the quality bar for this class of work — see below>
 
 ## Skills
 <skills to invoke, in order, before any other action>
 ```
 
-Default clauses, used only where they earn their place:
+Default clauses for Code work, used only where they earn their place:
 
 - **Existing codebase:** "Follow the existing architecture and conventions; reuse
   existing abstractions rather than adding parallel ones."
@@ -102,12 +182,27 @@ Default clauses, used only where they earn their place:
   callers and preserve behavior outside the requested change. It does not mean
   "never touch existing code."
 
-One strong instruction beats five overlapping ones. Vague quality words in the
-user's text (`clean / reusable / DRY / organized / best practice`) are already
-covered by the Standards block — do not restate them elsewhere in the prompt.
+The other classes have their own clauses in the per-class checklists.
 
-**Standards block — always emitted, verbatim, as the `## Standards` section.**
-This is the engineering bar every sharpened prompt carries, whatever the task:
+One strong instruction beats five overlapping ones. Vague quality words in the
+user's text (`clean / reusable / DRY / best practice`, or `professional / polished /
+nice-looking / engaging`) are what Standards exist for — do not restate them
+elsewhere in the prompt.
+
+**Standards — the quality bar for this class of work, as the `## Standards`
+section.** Step 1 decides which bar:
+
+- **A change to an existing codebase.** Emit the code bar below, verbatim. It is
+  fixed so that every code change is held to the same bar: do not paraphrase,
+  reorder, or trim it.
+- **Other Code work** (new standalone code, a review, an investigation). Keep
+  only the lines of the code bar the agent could break, worded as they are.
+- **Every other class.** The code bar stays out: an agent making a PDF cannot
+  break a rule about code comments, so on that task the rule is noise. Write two
+  to five lines from the class's bar in the per-class checklists, in the task's
+  own nouns, keeping only the lines the agent could break on this task. When
+  none qualifies — a short email, a quick lookup — leave the section out.
+- **Mixed.** Each part gets its own bar, and each line names the part it governs.
 
 ```
 ## Standards
@@ -120,19 +215,21 @@ This is the engineering bar every sharpened prompt carries, whatever the task:
 - No unnecessary change — nothing outside what the task needs.
 ```
 
-Do not paraphrase, reorder, or trim it. Task-specific constraints go in
-`## Constraints`; the Standards block stays generic and fixed.
+Task-specific limits go in `## Constraints`; Standards hold what is true of any
+good result of this class.
 
-### 5. Attach skills
+### 6. Attach skills
 
-Always end the prompt with a `## Skills` section: the skills the executing agent
-must invoke, in order, before reading or changing anything.
+Close the prompt with a `## Skills` section when the session offers at least one
+skill that fits this task: the skills the executing agent must invoke, in order,
+before reading or changing anything. When none fits, leave the section out — a
+padded list sends the agent to load instructions for work it is not doing.
 
 **Select dynamically, every time.** Read the skill list available in the current
 session (the "available skills" listing, plugin skills, project `.claude/skills/`)
-and match each skill's description against what the task actually touches. Never
-use a fixed mapping, never invent a name, never list a skill that is not offered
-in this session.
+and match each skill's description against what the task actually produces and
+touches. Never use a fixed mapping, never invent a name, never list a skill that
+is not offered in this session.
 
 Walk it in this order:
 
@@ -142,46 +239,56 @@ Walk it in this order:
    `superpowers:brainstorming` for non-trivial scope, then
    `superpowers:test-driven-development`); a review wants the review skill; PR
    feedback wants the respond-to-review skill. Skip brainstorming for a change
-   that is obviously small.
+   that is obviously small. Outside Code, it is the skill that builds that kind
+   of result: a PDF, document, slides, spreadsheet, research, design, or video
+   skill.
 2. **Domain skills** — scan the descriptions for the nouns in the task: the
    stack (Laravel, Vue, Inertia, Tailwind, Pest…), the surface (UI/UX, API,
-   billing, auth, queues, browser…), the artifact (screenshot, PR, release…).
-   A UI or visual task pulls in the design and styling skills on offer (e.g.
-   `frontend-design`, `ui-ux-pro-max:ui-styling`, `tailwindcss-development`,
-   `inertia-vue-development`) plus a browser skill for visual verification. A
-   backend task pulls in the framework and testing skills. A billing, auth, or
-   other project-specific area pulls in that project's own skill first —
-   project skills outrank generic ones.
-3. **Verification skill** — end with the session's completion-check skill (e.g.
-   `superpowers:verification-before-completion`).
+   billing, auth, queues, browser…), the artifact (screenshot, PR, release,
+   PDF, deck, chart…). A UI or visual task pulls in the design and styling
+   skills on offer (e.g. `frontend-design`, `ui-ux-pro-max:ui-styling`,
+   `tailwindcss-development`, `inertia-vue-development`) plus a browser skill
+   for visual verification. A backend task pulls in the framework and testing
+   skills. A billing, auth, or other project-specific area pulls in that
+   project's own skill first — project skills outrank generic ones.
+3. **Verification skill** — end with the session's completion-check skill when
+   it fits the class (e.g. `superpowers:verification-before-completion` for
+   Code).
 
 Format each entry as `- skill-name — one-line reason tied to this task`. Three
-to six entries is normal; do not pad, and drop any skill whose reason you cannot
-state in one line. When the user later says "run", invoke every listed skill in
-that order before starting the work.
+to six entries is normal for Code, one or two for most other work; do not pad,
+and drop any skill whose reason you cannot state in one line.
 
-### 6. Gate
+### 7. Gate
 
 The sharpened prompt ships only when an experienced agent could answer all of:
 
-1. What exactly must change?
-2. Why?
-3. What behavior should result?
-4. What existing code must be inspected first?
-5. What must stay unchanged?
-6. Which claims are uncertain?
-7. How is correctness verified?
-8. Which skills must be loaded first?
-9. Is the Standards block present and unedited?
+1. What exactly must exist or change when the work is done?
+2. Why — what is it for, and who is it for?
+3. What must be read, opened, or traced first?
+4. What must stay unchanged, and what must not be made up?
+5. Which claims are uncertain, and which choices were left open?
+6. How is the result checked?
+7. Which skills load first, if any?
+8. Does `## Standards` carry the bar of this class — the code bar whole on a
+   change to an existing codebase, and no code rule anywhere on non-code work?
+
+Then read the draft once more as the executing agent, line by line, Standards and
+Skills included: could I get this task wrong without this line? Cut every line
+that fails. The code bar on a change to an existing codebase is exempt: it stays
+whole.
 
 Any gap: pull it from the user's text if present, or tell the agent to investigate
 it. Ask the user **only** when the answer is undiscoverable and would materially
-change the implementation — one question, not a questionnaire.
+change the result — one question, not a questionnaire.
 
 ## Output
 
 Emit the sharpened prompt in a fenced code block, nothing before it, and no
 explanation of what you changed. Then one line offering to run it.
+
+Before emitting, check: every attachment, file path, and link from the raw prompt
+appears in the sharpened prompt. If even one is missing, the output is wrong.
 
 When the user answers "run" (or "go", "do it"): invoke each skill in the
 `## Skills` section in order via the Skill tool, then execute the prompt. Do not
@@ -191,11 +298,14 @@ If a genuine blocking ambiguity exists, ask the single question first and stop.
 
 ## Anti-patterns
 
+- Dropping an attached image, file path, or link from the sharpened prompt.
 - Turning a one-line request into a 400-word specification.
 - Adding "write tests, add error handling, update the docs" when the user asked for
   none of it.
 - Prescribing files and function names the user never mentioned.
-- Restating a rule in three sections (the Standards block already covers quality;
+- Carrying one class's rules into another: codebase conventions, comment style,
+  or "reuse existing abstractions" on a PDF, an email, or a spreadsheet.
+- Restating a rule in three sections (Standards already hold the quality bar;
   do not echo it in Requirements or Constraints).
 - Padding a trivial task with headings.
 
@@ -206,6 +316,18 @@ If a genuine blocking ambiguity exists, ask the single question first and stop.
 
 Read only the section for the class you picked. Each is the delta on top of the
 core procedure, not a replacement for it.
+
+- **Code work:** Debugging / bug fix · Feature implementation · Refactoring ·
+  Code review · Resolving review feedback · UI / design work · Testing ·
+  Performance · Security / sensitive data · Git / CI / deployment
+- **Other work:** Documents and files · Writing · Data and analysis · Research ·
+  Design and visuals · Video and audio · Actions in tools · Plans and decisions ·
+  Any other class
+
+The sections under "Other work" end with a **Bar**: the candidate lines for
+`## Standards`. Take only the lines the agent could break on this task and write
+them in the task's own nouns. Code work has one fixed bar, the code bar in the
+core procedure, so its sections carry none.
 
 ---
 
@@ -276,17 +398,6 @@ Shape per finding: **issue → evidence → impact → recommended direction.**
 - Forbid fabricating copy, data, or imagery. Placeholder content must look like
   placeholder content.
 
-## Research / R&D
-
-- Separate what is known from what is assumed.
-- Anchor the question to this project's actual constraints, not the abstract case.
-- Require checking the current state of the repo first — it often decides it.
-- Demand a recommendation plus what would change it. A comparison matrix with no
-  verdict is a non-answer.
-- Require stating uncertainty where the evidence is thin, instead of hedging
-  everything uniformly.
-- Do not inflate a factual lookup into a research project.
-
 ## Testing
 
 - Follow the project's existing framework, structure, naming, and fixtures.
@@ -318,3 +429,202 @@ Shape per finding: **issue → evidence → impact → recommended direction.**
 - For config and infrastructure changes, verification means checking the resulting
   state, not that the command exited zero.
 - Destructive or irreversible operations get an explicit confirmation step.
+
+---
+
+## Documents and files
+
+PDF, Word, slides, spreadsheets, reports, forms.
+
+Shape: **reader and use → source content → structure → layout → render → look at every page.**
+
+- Name the reader and the use (print, screen, attachment, submission) when the
+  user gave them. When they did not, hand the choice to the agent in the open.
+- The content comes from the user's material. Require reading all of it first.
+  A gap gets reported, not filled with invented facts, figures, names, or dates.
+- Where the user supplied wording, it stays their wording. Restructuring is not
+  rewriting.
+- Name the output: file type, file name, where it is saved.
+- A file that will be edited later needs real structure: heading styles, real
+  tables, live formulas — not text boxes and typed-in totals.
+- A template, brand guide, or earlier version, when one exists, is the source of
+  truth for the look.
+- The tempting wrong move is producing the file and reporting success unseen.
+  Verification is opening the rendered file and looking at every page or slide.
+
+**Bar**
+
+- Every fact, figure, and name comes from the supplied material; nothing invented.
+- One consistent look throughout: fonts, heading sizes, spacing, colors.
+- Clean pages: nothing cut off or overlapping, no table row split across pages,
+  no heading stranded at the foot of a page.
+- Readable at the size it will be used.
+- PDF: text stays real text, selectable and searchable.
+- Spreadsheet: totals and derived values are formulas, not typed numbers.
+- Slides: one idea per slide; text large enough to read from the back of a room.
+
+## Writing
+
+Emails, messages, posts, articles, documentation, scripts, translations.
+
+Shape: **reader → purpose → the one main point → voice → length → read-back.**
+
+- Say who reads it and what they should know or do afterwards. Everything else
+  follows from that.
+- The user's facts, names, numbers, and commitments stay exact. Forbid added
+  claims, promises, reasons, or praise.
+- A hedge is information: "probably Tuesday" must not come out as a promise.
+- When the user supplied a draft, the job is editing in their voice, not a
+  rewrite, unless they asked for a rewrite.
+- Name the channel. An email, a chat message, and a public post have different
+  shapes and lengths.
+- Give length in concrete terms when the user implied one ("short", "one page").
+- The tempting wrong moves are padding, stock openers and closers, and a
+  better-sounding sentence that says something the user did not mean.
+- Text that goes to other people stops at a draft unless the user asked for it
+  to be sent or published.
+
+**Bar**
+
+- Says what the user meant, and nothing they did not say.
+- The main point is in the first lines.
+- Plain words in the user's voice; no stock opener or closer.
+- Fits the channel and the stated length.
+- Names, numbers, dates, and links match the source exactly.
+
+## Data and analysis
+
+Shape: **question → what the data is → method → result → cross-check → what it does not show.**
+
+- State the question the numbers must answer. "Analyze this" is not a question.
+- Require a look at the data before any analysis: columns, units, date range,
+  missing and duplicated rows.
+- Numbers are computed by running the calculation, never estimated or read off
+  by eye.
+- The source stays untouched: work on a copy.
+- A suspected cause is a hypothesis to test against the data, same as a
+  suspected root cause in a bug.
+- The tempting wrong moves are silently dropping bad rows, mixing units or
+  currencies, reporting correlation as cause, and a chart whose scale flatters
+  the story.
+- Verification is a cross-check: totals reconcile with the source, and one
+  result is traced back to its rows.
+
+**Bar**
+
+- Every number is computed from the data and can be traced back to it.
+- Cleaning steps, filters, and exclusions are stated, with row counts.
+- The original data is not modified.
+- Charts have labeled axes, units, and an honest scale.
+- Correlation is not reported as cause; limits of the data are stated.
+
+## Research
+
+- Separate what is known from what is assumed.
+- Anchor the question to this project's actual constraints, not the abstract case.
+- When the question is about a project, require checking its current state
+  first — it often decides the answer.
+- Demand a recommendation plus what would change it. A comparison matrix with no
+  verdict is a non-answer.
+- Require stating uncertainty where the evidence is thin, instead of hedging
+  everything uniformly.
+- Do not inflate a factual lookup into a research project.
+
+**Bar**
+
+- Each claim that decides the answer names its source.
+- Current facts (prices, versions, who holds a role) are checked, not recalled.
+- One recommendation, the reasons that decide it, and what would change it.
+
+## Design and visuals
+
+Posters, social graphics, logos, illustrations, mockups made outside a codebase.
+UI work inside a codebase is "UI / design work" above.
+
+- Purpose, audience, and where it will be shown (size, format, platform) decide
+  the design. Take them from the user's text, or hand the choice to the agent
+  in the open.
+- Supplied brand assets, colors, and fonts are the source of truth.
+- Text in the design is the user's text, letter for letter. Placeholder content
+  must look like placeholder content.
+- A reference image is a direction for layout and mood, not something to copy.
+- Name the output: format and exact size.
+- Verification is looking at the rendered result at its real size.
+
+**Bar**
+
+- One clear focal point; the reading order is obvious.
+- Text is legible at the size it will be seen, with enough contrast.
+- Uses the supplied colors, fonts, and assets.
+- Exact size and format for the place it will be used.
+- All wording and spelling match what the user gave.
+
+## Video and audio
+
+- Platform, aspect ratio, and length decide the edit. Take them from the user's
+  text, or hand the choice to the agent in the open.
+- Separate what is supplied (footage, voice, music, script) from what has to be
+  made.
+- On-screen text and captions carry the user's wording, spelled correctly, and
+  stay inside the safe area of the platform.
+- Footage, music, and images are ones the user supplied or has the right to use.
+- The tempting wrong move is exporting without watching. Verification is playing
+  the final file from start to end.
+
+**Bar**
+
+- Right aspect ratio, resolution, and length for the platform.
+- Speech is clear and level; music never covers the voice.
+- Captions match the audio and stay inside the safe area.
+- Cuts are clean: no flash frames, no black gaps, audio in sync.
+
+## Actions in tools
+
+Sending, scheduling, booking, filing, configuring, migrating, automating.
+
+Shape: **goal → current state → exact action → confirmation point → resulting state.**
+
+- Name the exact target: which account, recipient, calendar, workspace, or
+  environment.
+- Require reading the current state before changing it.
+- Anything sent to other people, paid for, deleted, or hard to undo gets a
+  stop-and-confirm step: prepare it, show it, wait.
+- Words sent in the user's name are the user's words, unchanged.
+- Verification is the resulting state read back (the event exists, the message
+  is in Sent, the setting shows the new value), not "the call succeeded".
+
+**Bar**
+
+- Only the named target is touched.
+- Nothing irreversible happens without confirmation.
+- The result is confirmed by reading it back.
+
+## Plans and decisions
+
+Roadmaps, task breakdowns, estimates, strategies, choices between options.
+
+- State the goal the plan serves and the limits the user gave: deadline, people,
+  budget.
+- Separate the user's facts from assumptions, and require assumptions to be
+  listed.
+- For a decision, demand one recommendation with its reasons, not a menu.
+- The tempting wrong moves are a generic best-practice plan that ignores the
+  user's situation, and invented dates, costs, or estimates.
+
+**Bar**
+
+- Every step is concrete enough to start: what, in what order, depending on what.
+- Assumptions are listed and separate from facts.
+- Dates, costs, and estimates come from the user or are marked as estimates.
+
+## Any other class
+
+When no section fits, build the checklist from step 3 of the core procedure.
+Name the specialist for this work and write down, in a line each:
+
+1. the one input or source of truth they would insist on seeing first;
+2. the two ways an agent most often gets this work wrong;
+3. the check they would run before handing the result over.
+
+Those lines are the checklist. The Bar is two or three properties any good
+result of this kind has, each one something the agent could break.

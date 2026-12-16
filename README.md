@@ -1,7 +1,7 @@
 <h1 align="center">sharpen</h1>
 
 <p align="center">
-  <b>Turn a messy request into a prompt your coding agent gets right the first time.</b><br>
+  <b>Turn a messy request into a prompt your AI agent gets right the first time.</b><br>
   One <a href="https://agentskills.io">Agent Skills</a> folder — Codex, Claude Code, Cursor, Gemini CLI, Copilot, and 40+ more.
 </p>
 
@@ -37,6 +37,10 @@ authenticated routes and logout still work.
 ```
 
 The agent stops guessing that it's the session. It goes and looks.
+
+It is not only for code. Ask for a PDF, an email, or a data analysis and the prompt
+is held to the bar of *that* kind of work, with no coding rules pasted on. The
+[examples](plugins/sharpen/skills/sharpen/references/examples.md) have one of each.
 
 ---
 
@@ -142,24 +146,31 @@ the skill install above is the better path.
 Most prompt "optimizers" pad your request into a 400-word specification. That makes
 things worse: the agent now has more of your guesses to obey.
 
-sharpen does the opposite. It runs five steps:
+sharpen does the opposite. It runs six steps:
 
-1. **Classify** — bug, feature, refactor, review, research, UI, and so on. The class
-   decides which instructions are worth spending tokens on.
-2. **Extract** — objective, current state, problem, evidence, constraints,
-   references. Keeps every file path, error string, and PR number verbatim.
-3. **Demote your guesses** — "I think it's the session" becomes a hypothesis the
+1. **Classify** — by what exists when the work is done: a code change, a document,
+   a piece of writing, a data analysis, research, a design, an action in a tool,
+   a plan. The class decides which instructions are worth spending tokens on.
+2. **Extract** — objective, current state, problem, evidence, deliverable,
+   audience, constraints, references. Keeps every file path, error string, and
+   PR number verbatim.
+3. **Think like the specialist** — what would an expert in this kind of work
+   check first, where do agents usually get it wrong, what did you leave open,
+   and how is the result verified? This adds what to look at and how to check,
+   never new scope.
+4. **Demote your guesses** — "I think it's the session" becomes a hypothesis the
    agent must confirm, not a premise it acts on.
-4. **Write** — outcome, what to investigate, what must not break, how to verify.
-   No headings on a one-line task.
-5. **Gate** — the prompt ships only if an agent could answer *what changes, why,
-   what must stay the same, and how correctness is proven.*
+5. **Write** — outcome, what to investigate, what must not break, how to verify,
+   and the quality bar of that kind of work. No headings on a one-line task.
+6. **Gate** — the prompt ships only if an agent could answer *what changes, why,
+   what must stay the same, and how correctness is proven*, and only with lines
+   the task could go wrong without.
 
 The governing rule:
 
 > **Do not tell the agent what you assume the solution is. Tell it what outcome is
-> required, what evidence to inspect, what constraints matter, and let the existing
-> codebase determine the implementation.**
+> required, what evidence to inspect, what constraints matter, and let the evidence
+> — the codebase, the source material, the data — determine the how.**
 
 It also knows when *not* to produce a prompt. Hand it five unrelated half-described
 tasks and it hands you back one question instead of five bad prompts.
@@ -177,6 +188,7 @@ tasks and it hands you back one question instead of five bad prompts.
 | Scope creep — you asked for one fix, got a refactor | Adds a scope fence, only where creep is actually likely |
 | Trivial task buried under six headings | Emits a single sentence when a single sentence is right |
 | Screenshot hex values hardcoded into your CSS | Requires design tokens, keeps your palette |
+| Coding rules pasted onto a task with no code (comment style on a PDF) | Picks the quality bar by what is being made, and cuts any rule the agent could not break on that task |
 
 ---
 
@@ -184,9 +196,9 @@ tasks and it hands you back one question instead of five bad prompts.
 
 ```
 plugins/sharpen/skills/sharpen/    ← canonical source, edit here
-  SKILL.md                           the method (139 lines)
-  references/examples.md             9 before/after pairs
-  references/by-task-type.md         per-class checklists
+  SKILL.md                           the method
+  references/examples.md             12 before/after pairs
+  references/by-task-type.md         per-class checklists and quality bars
 dist/sharpen.md                    ← generated single-file build
 adapters/cursor/rules/sharpen.mdc  ← generated Cursor rule
 scripts/build.sh                     regenerates both
